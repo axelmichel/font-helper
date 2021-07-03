@@ -2,10 +2,12 @@ import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { FontsManagementPageComponent } from './fonts-management-page.component';
+import { FontsModule } from '../../components/fonts';
 
 @NgModule({
   imports: [
-    CommonModule
+    CommonModule,
+    FontsModule
   ],
   exports: [
     FontsManagementPageComponent

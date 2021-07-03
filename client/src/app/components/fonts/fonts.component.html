@@ -1,1 +1,12 @@
-<p>fonts works!</p>
+<h3>available-fonts</h3>
+<ul class="available-fonts" style="float:left;">
+    <li *ngFor="let font of fontList" (click)="loadFont(font)">
+        <span>{{ font.family }}</span>
+    </li>
+</ul>
+
+<div *ngIf="selectedFont" style="position: sticky; right: 50px; top: 0;">
+    <h1 class="{{selectedFont.id }}">{{ selectedFont.family }}</h1>
+</div>
+
+<div #styleContainer></div>
