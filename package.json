@@ -1,0 +1,22 @@
+{
+    "name": "fonts-helper",
+    "version": "0.0.1",
+    "homepage": "https://github.com/axelmichel/font-helper",
+    "author": "axelmichel",
+    "license": "MIT",
+    "keywords": [
+      "google fonts",
+      "web fonts",
+      "download",
+      "woff",
+      "svg",
+      "ttf",
+      "woff2",
+      "eot",
+      "css"
+    ],
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/axelmichel/font-helper.git"
+    }
+}
