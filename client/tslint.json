@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "component-selector": [
+      true,
+      "element",
+      "font-helper",
+      "kebab-case"
+    ]
+  }
+}
