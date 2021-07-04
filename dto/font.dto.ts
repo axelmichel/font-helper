@@ -6,6 +6,7 @@ export interface WebFontFamily {
     variants: string[];
     version: string;
     lastModified: string;
+    broken?: boolean,
     files: { [variant: string]: string };
 }
 

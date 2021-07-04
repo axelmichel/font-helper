@@ -1,7 +1,7 @@
 {
   "scripts": {
-    "start": "tsc && node --unhandled-rejections=strict ./dist/app.js",
-    "dev": "export DEBUG=* && ( tsc -w & ) && nodemon ./dist/app.js"
+    "start": "tsc && node --unhandled-rejections=strict ./dist/server/app.js",
+    "dev": "export DEBUG=* && ( tsc -w & ) && nodemon ./dist/server/app.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

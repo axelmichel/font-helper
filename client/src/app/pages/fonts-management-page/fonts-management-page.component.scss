@@ -1,0 +1,42 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+
+.title {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    font-size: 18px;
+
+    i {
+        position: relative;
+        margin-bottom: 2px;
+        margin-left: 10px;
+        font-style: normal;
+        font-size: 12px;
+    }
+}
+
+
+
+.header-bar {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    padding: 0 1rem;
+    flex-shrink: 0;
+    background-image: url('../../../assets/img/placeholder.svg');
+    background-size: cover;
+    border-bottom: 1px solid #000;
+
+}
+
+.workarea {
+    display: flex;
+    flex-direction: row;
+    height: 100%;
+    overflow: hidden;
+}

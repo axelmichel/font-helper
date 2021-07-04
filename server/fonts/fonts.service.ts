@@ -8,6 +8,7 @@ dotenv.config();
 class FontsService  {
     
     fontList: WebFont[] = [];
+    pushedFonts: string[] = [];
 
     async getAll() {
         return new Promise(async (resolve, reject) => {
@@ -36,13 +37,17 @@ class FontsService  {
                 res.on('end', () => {
                     const googleAPIFontItems = JSON.parse(output).items;
                     googleAPIFontItems.forEach((font: WebFontFamily) => {
+                        const identifier = this.slug(font.family);
                         const webfont = {...font, ...{
-                            id: this.slug(font.family),
+                            id: identifier,
                             defSubset: font.subsets.includes('latin') ? 'latin' : font.subsets[0],
                             defVariant: font.variants.includes('regular') ? 'regular' : font.variants[0]
                         }};
-
-                        this.fontList.push(webfont);
+                        
+                        if (!this.pushedFonts.includes(identifier)) {
+                            this.fontList.push(webfont);
+                            this.pushedFonts.push(identifier);
+                        }
                     }); 
                     resolve(true);
                     
