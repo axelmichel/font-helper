@@ -18,7 +18,6 @@ export class FontsService {
     }
 
     downloadSelected(font: WebFont | null, styles: { [variant: string]: boolean } ) : Observable<any> {
-        console.log({ font: font, styles: styles });
         return this.http.post(`${environment.API_URL}/download`, { font: font, styles: styles }).pipe(
             catchError(this.handleError<any>('download', []))
         );
@@ -26,7 +25,7 @@ export class FontsService {
 
     private handleError<T>(operation = 'operation', result?: T) {
         return (error: any): Observable<T> => {
-        console.error(error); // log to console instead
+            console.error(error); // log to console instead
             return of(result as T);
         };
     }

@@ -88,7 +88,6 @@ export class FontsComponent implements OnInit, OnDestroy {
 
   getFonts(): void {
     this.fontsService.getFonts().pipe(takeUntil(this.destroy$)).subscribe(webfonts => {
-      console.log(webfonts.length);
       this.fontList = [...webfonts];
       this.originalFontList = webfonts;
       if (webfonts.length) {
@@ -108,13 +107,6 @@ export class FontsComponent implements OnInit, OnDestroy {
 
   getSelectedLength() {
     return Object.values(this.selectedStyles).filter( i => !!i).length;
-  }
-
-  selectFontElement(event: any) {
-    console.log(event);
-    if (event.keyCode === 40) {
-      console.log('down');
-    }
   }
 
   loadFont (font: WebFont) {

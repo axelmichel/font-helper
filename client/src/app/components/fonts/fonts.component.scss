@@ -249,6 +249,9 @@
         span {
             background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23fff' d='m409.785156 278.5-153.785156 153.785156-153.785156-153.785156 28.285156-28.285156 105.5 105.5v-355.714844h40v355.714844l105.5-105.5zm102.214844 193.5h-512v40h512zm0 0'/%3E%3C/svg%3E");
         }
+        &:focus span {
+            color:rgb(232, 196, 238);            
+        }
     }
 
     .content {

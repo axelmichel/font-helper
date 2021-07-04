@@ -17,7 +17,7 @@ class FontsController {
     async downloadFont(req: express.Request, res: express.Response) {
        console.log("I TRIGGER DOWNLOAD");
        console.log(req.body);
-       res.status(200).send('FOR REAL!');
+       res.status(200).send({message: 'nice one'});
     }
 
 }
