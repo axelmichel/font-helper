@@ -130,7 +130,7 @@ export class FontsComponent implements OnInit, OnDestroy {
         this.selectedStyles[variant] = false;
       });
     }).catch((error: any) => {
-      console.log('broken font', error);
+      console.error('broken font', error);
     });
   }
 
@@ -160,7 +160,7 @@ export class FontsComponent implements OnInit, OnDestroy {
   }
 
   downloadSelected() {
-    this.fontsService.downloadSelected(this.selectedFont, this.selectedStyles).subscribe(() => {});
+    this.fontsService.downloadSelected(this.selectedFont, this.selectedStyles).subscribe((downloaded) => { console.log(downloaded)});
   }
 
   onResize(event: any) {

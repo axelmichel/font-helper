@@ -1,7 +1,11 @@
 import * as https from 'https';
+import * as http from 'http';
 import debug from 'debug';
 import * as dotenv from "dotenv";
 import { WebFontFamily, WebFont } from '../../dto/font.dto';
+import * as fs from 'fs';
+import ttf2svg from 'ttf2svg';
+import ttf2woff2 from 'ttf2woff2';
 
 dotenv.config();
 
@@ -17,7 +21,42 @@ class FontsService  {
         });      
     };
 
-    
+    async downloadFont(font: WebFont, selectedStyles: any) {
+        return new Promise( async (resolve, reject) => {
+           const toDownload = Object.values(font.files);
+           const identifier = Object.keys(font.files);
+           const basePath = '../store/fonts';
+           const fetchedFiles = [];
+
+           if (!fs.existsSync(basePath)) {
+            fs.mkdirSync(basePath, { recursive: true });   
+           }
+           for(let i = 0; i < toDownload.length; i++) {
+                const fileUrl = toDownload[i];
+                const styleId = identifier[i];
+                if (selectedStyles[styleId]) {
+                    const destination = basePath + '/' +[font.id, styleId].join('_') + '.ttf';
+                    const downloaded = await this.downloadUrl(fileUrl, destination);
+                    fetchedFiles.push(downloaded);
+                    const variants = this.convertTTF(downloaded);
+                    fetchedFiles.push(...variants);
+                }
+                
+           }
+           resolve(fetchedFiles);
+        });
+    }
+
+    convertTTF(filePath: any) {
+        const buffer = fs.readFileSync(filePath, {flag: 'r'});
+        fs.writeFileSync(filePath.replace('.ttf','.woff2'),  ttf2woff2(buffer));   
+        fs.writeFileSync(filePath.replace('.ttf','.svg'),  ttf2svg(buffer));   
+        return [
+            filePath.replace('.ttf','.woff2'),
+            filePath.replace('.ttf','.svg'),
+        ];
+    }
+
     async getGoogleFontsList() {
         return new Promise((resolve, reject) => {
             const req = https.request({
@@ -68,6 +107,29 @@ class FontsService  {
     private slug(string: string) {
         return string.replace(/\s/g, '_');
     }
+
+    async downloadUrl(url: string, dest: string) {
+        return new Promise((resolve, reject) => {
+            const request = http.get(url, response => {
+                if (response.statusCode === 200) {
+                const file = fs.createWriteStream(dest, { flags: 'w' });
+                file.on('finish', () => resolve(dest));
+                file.on('error', err => {
+                    file.close();
+                    fs.unlink(dest, () => reject(err.message));
+                });
+                response.pipe(file);
+                }  else {
+                reject(`Server responded with ${response.statusCode}: ${response.statusMessage}`);
+                }
+            });
+        
+            request.on('error', err => {
+                reject(err.message);
+            });
+        
+        });
+      }
 }
 
 export default new FontsService();

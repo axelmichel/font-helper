@@ -13,6 +13,7 @@
 /node_modules_list_docker
 **/node_modules
 **/node_modules_list_docker
+/store
 
 # IDEs and editors
 /.idea
