@@ -242,6 +242,8 @@
 .additional {
     
     min-width: 400px;
+    height: 100%;
+    overflow-y: auto;
     
     button.download {
         background-color: #222;
