@@ -4,8 +4,7 @@ import debug from 'debug';
 import * as dotenv from "dotenv";
 import { WebFontFamily, WebFont } from '../../dto/font.dto';
 import * as fs from 'fs';
-import ttf2svg from 'ttf2svg';
-import ttf2woff2 from 'ttf2woff2';
+import Fontmin from 'fontmin';
 
 dotenv.config();
 
@@ -38,22 +37,36 @@ class FontsService  {
                     const destination = basePath + '/' +[font.id, styleId].join('_') + '.ttf';
                     const downloaded = await this.downloadUrl(fileUrl, destination);
                     fetchedFiles.push(downloaded);
-                    const variants = this.convertTTF(downloaded);
-                    fetchedFiles.push(...variants);
+                    try {
+                        const variants = this.convertTTF(downloaded, basePath);
+                        fetchedFiles.push(...variants);
+                    } catch(error) {
+                        reject(error);
+                    }          
                 }
-                
            }
            resolve(fetchedFiles);
         });
     }
 
-    convertTTF(filePath: any) {
-        const buffer = fs.readFileSync(filePath, {flag: 'r'});
-        fs.writeFileSync(filePath.replace('.ttf','.woff2'),  ttf2woff2(buffer));   
-        fs.writeFileSync(filePath.replace('.ttf','.svg'),  ttf2svg(buffer));   
+    convertTTF(filePath: any, dest: string) {
+        const converter = new Fontmin()
+            .src(filePath)
+            .dest(dest)
+            .use(Fontmin.ttf2eot())
+            .use(Fontmin.ttf2woff())
+            .use(Fontmin.ttf2woff2())
+            .use(Fontmin.ttf2svg());
+        
+       converter.run((err, files) => {
+            if (err) {throw err;}
+        });
+
         return [
-            filePath.replace('.ttf','.woff2'),
-            filePath.replace('.ttf','.svg'),
+            filePath.replace('.ttf', '.eot'),
+            filePath.replace('.ttf', '.svg'),
+            filePath.replace('.ttf', '.woff'),
+            filePath.replace('.ttf', '.woff2'),
         ];
     }
 
