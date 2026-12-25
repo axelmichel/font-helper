@@ -1,19 +1,57 @@
 # Font-Helper
 
-This service will help you to serve web fonts in different formats (.eot, .woff, .woff2, .svg, .ttf) locally. It allows you to download and store Google fonts and provides the CSS syntax to use these fonts in your webproject.
-The API is written in nodejs (express server), the client interface is angluar. Angular cli and yarn have to installed.
+Font-Helper lets you self-host Google Fonts. Pick a family and its styles in the browser, and the server downloads them and stores each style as **WOFF2, WOFF and TTF**. The client also shows the matching `@font-face` CSS for your project.
+
+The API is a Node.js (Express) server; the client is Angular. Both live in one npm workspace.
 
 ## Table of Contents
 
-1. [How To](#how-to)
-   1. [API](#api)
-   1. [client](#client)
+1. [Requirements](#requirements)
+1. [Setup](#setup)
+1. [Running](#running)
+1. [Checks](#checks)
+1. [Architecture decisions](#architecture-decisions)
 
-   ## How To
+## Requirements
 
-   ### API
-   Go to font-helper/server and run `yarn run start` in case you want to serve, and `yarn run dev` if you want to develop
+- Node.js `^22.22.3`, `^24.15.0` or `>=26` (see `.nvmrc`)
+- A [Google Fonts Developer API key](https://developers.google.com/fonts/docs/developer_api)
 
-   ### Client
-   Go to font-helper/client and run `ng serve` to run the application
+## Setup
 
+```sh
+npm install
+cp server/.env.example server/.env   # then set GOOGLE_API_KEY
+```
+
+Server settings (all optional except the key) are documented in `server/.env.example`. Fonts are stored in `store/fonts/` at the repository root unless `FONT_STORE_DIR` is set.
+
+## Running
+
+```sh
+npm run dev:server     # API on http://127.0.0.1:3000, restarts on change
+npm run start:client   # UI on http://localhost:4200
+```
+
+`npm run start:server` runs the API without watching. The server runs its TypeScript sources directly on Node; there is no build step.
+
+### API
+
+| Method | Path        | Body                                  | Response |
+|--------|-------------|---------------------------------------|----------|
+| GET    | `/fonts`    | –                                     | `WebFont[]` |
+| POST   | `/download` | `{ "fontId": "Open_Sans", "variants": ["regular", "700"] }` | `{ "files": ["Open_Sans_regular.woff2", …] }` |
+
+Errors respond with the HTTP status and `{ "error": { "status", "message" } }`. Types are in `dto/font.dto.ts`.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+npm run build          # production build of the client
+```
+
+## Architecture decisions
+
+See [`docs/adr/`](docs/adr/README.md).
