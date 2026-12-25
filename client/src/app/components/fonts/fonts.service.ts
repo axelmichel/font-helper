@@ -1,32 +1,31 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
-import { Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
-import { WebFont } from '../../../../../dto/font.dto';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import type { ApiError, DownloadRequest, DownloadResponse, WebFont } from '@dto/font.dto';
+import { Observable } from 'rxjs';
+import { API_URL } from '../../api';
 
-@Injectable()
-
+@Injectable({ providedIn: 'root' })
 export class FontsService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = inject(API_URL);
 
-    constructor(private http: HttpClient) {}
+  getFonts(): Observable<WebFont[]> {
+    return this.http.get<WebFont[]>(`${this.apiUrl}/fonts`);
+  }
 
-    getFonts() : Observable<WebFont[]> {
-        return this.http.get<WebFont[]>(`${environment.API_URL}/fonts`).pipe(
-            catchError(this.handleError<WebFont[]>('getFonts', []))
-          );
+  download(request: DownloadRequest): Observable<DownloadResponse> {
+    return this.http.post<DownloadResponse>(`${this.apiUrl}/download`, request);
+  }
+}
+
+/** Turns an HTTP failure into a message that can be shown to the user. */
+export function apiErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 0) {
+      return 'Cannot reach the Font-Helper server. Is it running?';
     }
-
-    downloadSelected(font: WebFont | null, styles: { [variant: string]: boolean } ) : Observable<any> {
-        return this.http.post(`${environment.API_URL}/download`, { font: font, styles: styles }).pipe(
-            catchError(this.handleError<any>('download', []))
-        );
-    }
-
-    private handleError<T>(operation = 'operation', result?: T) {
-        return (error: any): Observable<T> => {
-            console.error(error); // log to console instead
-            return of(result as T);
-        };
-    }
+    const message = (error.error as Partial<ApiError> | null)?.error?.message;
+    return message ?? `Request failed with status ${error.status}`;
+  }
+  return error instanceof Error ? error.message : 'Unknown error';
 }

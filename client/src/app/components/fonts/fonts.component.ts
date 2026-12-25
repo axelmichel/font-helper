@@ -1,169 +1,183 @@
-import { Component, OnInit, OnDestroy, ViewChild, HostListener } from '@angular/core';
-import { FontsService } from './fonts.service';
-import { WebFont } from '../../../../../dto/font.dto';
-import { fromEvent, Subject } from "rxjs";
-import { takeUntil, debounceTime, distinctUntilChanged, mergeMap, map, filter } from 'rxjs/operators';
-declare let FontFace: any;
+import { KeyValuePipe } from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { WebFont } from '@dto/font.dto';
+import { FontFaceLoader } from './font-face-loader';
+import { fileBaseName, FONT_FORMATS, parseVariant, previewFamily } from './font-variant';
+import { apiErrorMessage, FontsService } from './fonts.service';
+
+export type DownloadState =
+  | { status: 'idle' }
+  | { status: 'pending' }
+  | { status: 'done'; files: string[] }
+  | { status: 'error'; message: string };
 
 @Component({
   selector: 'font-helper-fonts',
+  imports: [KeyValuePipe],
   templateUrl: './fonts.component.html',
-  styleUrls: ['./fonts.component.scss']
+  styleUrls: ['./fonts.component.scss'],
+  host: {
+    '(window:resize)': 'measureViewport()',
+  },
 })
-export class FontsComponent implements OnInit, OnDestroy {
-  @ViewChild('styleContainer', { static: true }) public styleContainer: any;
-  @ViewChild('listContainer') public listContainer: any;
-  @ViewChild('filterField', { static: true }) public filterField: any;
-  originalFontList: WebFont[] = [];
-  fontList: WebFont[] = [];
-  fontsInView: WebFont[] = [];
-  selectedFont: WebFont | null = null;
-  selectedStyles: { [variant: string]: boolean } = {};
-  startIndex: number = 0;
-  endIndex: number = 0;
-  rowHeight: number = 38;
-  searchTextChanged = new Subject<string>();
-  private readonly destroy$ = new Subject();
+export class FontsComponent {
+  private readonly fontsService = inject(FontsService);
+  private readonly fontLoader = inject(FontFaceLoader);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
-  @HostListener('document:keydown', ['$event'])
-    handleKeyboardEvent(event: KeyboardEvent): void {
-      let element = (event.target as Element);
-      let classList = element.classList;
-      if (!classList.contains('navigate')) { return; }      
-      if (event.keyCode === 40) {
-        let nextListElement = element.parentElement?.nextSibling;
-        if (nextListElement && nextListElement.childNodes.length) {
-            (nextListElement.childNodes[0] as HTMLElement).dispatchEvent(new MouseEvent('click'));
-            (nextListElement.childNodes[0] as HTMLElement).focus();
-            event.preventDefault();
-        }
-      }
-      if (event.keyCode === 38) {
-        let prevListElement = element.parentElement?.previousSibling; 
-        if (prevListElement && prevListElement.childNodes.length) {
-            (prevListElement.childNodes[0] as HTMLElement).dispatchEvent(new MouseEvent('click'));
-            (prevListElement.childNodes[0] as HTMLElement).focus();
-            event.preventDefault();
-        }
-      }
-    }
+  readonly listContainer = viewChild.required<ElementRef<HTMLElement>>('listContainer');
 
+  readonly rowHeight = 38;
+  readonly formats = FONT_FORMATS;
+  readonly fileBaseName = fileBaseName;
+  readonly previewFamily = previewFamily;
 
-  constructor(
-    private fontsService: FontsService,
-  ) { }
+  readonly fonts = signal<WebFont[]>([]);
+  readonly loadError = signal<string | null>(null);
+  readonly filterText = signal('');
+  readonly selectedFont = signal<WebFont | null>(null);
+  readonly selectedVariants = signal<ReadonlySet<string>>(new Set());
+  readonly downloadState = signal<DownloadState>({ status: 'idle' });
 
-  ngOnInit(): void {
-     this.originalFontList = [];
-     this.fontList = [];
-     this.getFonts();
-     fromEvent(this.filterField.nativeElement, 'keyup').pipe(
-      // get value
-      map((event: any) => {
-          return event.target.value;
-      })
-      ,debounceTime(200)        
-      ,distinctUntilChanged()
-      ).subscribe((text: string) => {
-          this.filterFonts(text);
+  private readonly scrollTop = signal(0);
+  private readonly viewportHeight = signal(0);
 
+  readonly filteredFonts = computed(() => {
+    const text = this.filterText().trim().toLowerCase();
+    return text ? this.fonts().filter(font => font.family.toLowerCase().includes(text)) : this.fonts();
+  });
+
+  /** Index of the first rendered row; only the visible slice of the list is rendered. */
+  readonly startIndex = computed(() => Math.floor(this.scrollTop() / this.rowHeight));
+  readonly fontsInView = computed(() => {
+    const end = Math.ceil((this.scrollTop() + this.viewportHeight()) / this.rowHeight) + 1;
+    return this.filteredFonts().slice(this.startIndex(), end);
+  });
+
+  /** Selected variants in the order the font defines them. */
+  readonly selectedList = computed(() => {
+    const selected = this.selectedVariants();
+    return this.selectedFont()?.variants.filter(variant => selected.has(variant)) ?? [];
+  });
+
+  constructor() {
+    afterNextRender(() => this.measureViewport());
+
+    this.fontsService
+      .getFonts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: fonts => {
+          this.fonts.set(fonts);
+          if (fonts.length) {
+            this.selectFont(fonts[0]);
+          }
+        },
+        error: error => this.loadError.set(apiErrorMessage(error)),
       });
   }
 
-  handleFontList() {
-    if (!this.fontList.length) { return; }
-    let scrollTop = this.listContainer.nativeElement.scrollTop;
-    let height = this.listContainer.nativeElement.clientHeight;
-    this.startIndex = Math.floor(scrollTop / this.rowHeight);
-    this.endIndex = Math.ceil((scrollTop + height) / this.rowHeight);
-    this.fontsInView = this.fontList.slice(this.startIndex, this.endIndex); 
+  measureViewport(): void {
+    this.viewportHeight.set(this.listContainer().nativeElement.clientHeight);
   }
 
-  filterFonts(text: string) {
-    let clone = [...this.originalFontList];
-    this.fontList = clone.filter(font => font.family.indexOf(text)!== -1);
-    this.listContainer.nativeElement.scrollTop = 0;
-    this.handleFontList();
+  onScroll(): void {
+    this.scrollTop.set(this.listContainer().nativeElement.scrollTop);
   }
 
-  getFonts(): void {
-    this.fontsService.getFonts().pipe(takeUntil(this.destroy$)).subscribe(webfonts => {
-      this.fontList = [...webfonts];
-      this.originalFontList = webfonts;
-      if (webfonts.length) {
-        this.handleFontList();
-        this.loadFont(webfonts[0]);
-      }
-    });
+  onFilter(text: string): void {
+    this.filterText.set(text);
+    this.scrollTo(0);
   }
 
-  selectStyle(style: string) {
-      this.selectedStyles[style] = !this.selectedStyles[style];
+  selectFont(font: WebFont): void {
+    if (this.selectedFont()?.id === font.id) {
+      return;
+    }
+    this.selectedFont.set(font);
+    this.selectedVariants.set(new Set());
+    this.downloadState.set({ status: 'idle' });
+    void this.fontLoader.load(font);
   }
 
-  hasSelected() {
-    return Object.values(this.selectedStyles).includes(true);
+  toggleVariant(variant: string): void {
+    const next = new Set(this.selectedVariants());
+    if (!next.delete(variant)) {
+      next.add(variant);
+    }
+    this.selectedVariants.set(next);
+    this.downloadState.set({ status: 'idle' });
   }
 
-  getSelectedLength() {
-    return Object.values(this.selectedStyles).filter( i => !!i).length;
+  variantStyles(variant: string): VariantStyleBinding {
+    const { weight, style } = parseVariant(variant);
+    return { 'font-weight': String(weight), 'font-style': style };
   }
 
-  loadFont (font: WebFont) {
-    this.selectedStyles = {};
-    const currentFont = new FontFace( font.family, `url(${font.files[font.defVariant]})`);
-    try {
-      if ((document as any).fonts.check( `12px ${font.family}`)) {
-        this.selectedFont = font;
-        font.variants.forEach(variant => {
-          this.selectedStyles[variant] = false;
-        });
-        return;
-      }  
-    } catch(e) {}
-    
-    currentFont.load().then((res: any) => {
-      (document as any).fonts.add(res);
-      this.addRules(font);
-      this.selectedFont = font;
-      font.variants.forEach(variant => {
-        this.selectedStyles[variant] = false;
+  /** Arrow keys move the selection through the (filtered) list. */
+  onListKeydown(event: KeyboardEvent): void {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) {
+      return;
+    }
+    event.preventDefault();
+    const fonts = this.filteredFonts();
+    const current = fonts.findIndex(font => font.id === this.selectedFont()?.id);
+    const index = Math.min(Math.max(current + step, 0), fonts.length - 1);
+    if (index < 0 || index === current) {
+      return;
+    }
+    this.selectFont(fonts[index]);
+    this.scrollIntoView(index);
+    afterNextRender(
+      () => this.listContainer().nativeElement.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  downloadSelected(): void {
+    const font = this.selectedFont();
+    const variants = this.selectedList();
+    if (!font || !variants.length) {
+      return;
+    }
+    this.downloadState.set({ status: 'pending' });
+    this.fontsService
+      .download({ fontId: font.id, variants })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ files }) => this.downloadState.set({ status: 'done', files }),
+        error: error => this.downloadState.set({ status: 'error', message: apiErrorMessage(error) }),
       });
-    }).catch((error: any) => {
-      console.error('broken font', error);
-    });
   }
 
-  addRules(font: WebFont) {
-    let styleSheet = document.createElement('style');
-    const styleRules = `.${font.id} {font-family: '${font.family}';}`;
-    styleSheet.type = "text/css"
-    styleSheet.innerText =  styleRules;
-    this.styleContainer.nativeElement.appendChild(styleSheet);
-  }
-
-  setStyles(variantName: string) :  { [klass: string]: any; } {
-    const styles: { [klass: string]: any; } = {};
-    const fontWeight = variantName.match(/(\d+)/);
-    if (fontWeight) {
-      styles['font-weight'] = fontWeight[0];
+  private scrollIntoView(index: number): void {
+    const top = index * this.rowHeight;
+    const bottom = top + this.rowHeight;
+    const height = this.viewportHeight();
+    if (top < this.scrollTop()) {
+      this.scrollTo(top);
+    } else if (bottom > this.scrollTop() + height) {
+      this.scrollTo(bottom - height);
     }
-    if (variantName.indexOf('italic') !== -1) {
-      styles['font-style'] = 'italic';
-    }
-    return styles;
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  downloadSelected() {
-    this.fontsService.downloadSelected(this.selectedFont, this.selectedStyles).subscribe((downloaded) => { console.log(downloaded)});
-  }
-
-  onResize(event: any) {
-    this.handleFontList();
+  private scrollTo(top: number): void {
+    this.listContainer().nativeElement.scrollTop = top;
+    this.scrollTop.set(top);
   }
 }
+
+type VariantStyleBinding = Record<'font-weight' | 'font-style', string>;
