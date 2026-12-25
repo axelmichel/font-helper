@@ -1,22 +1,41 @@
 {
-    "name": "fonts-helper",
-    "version": "0.0.1",
-    "homepage": "https://github.com/axelmichel/font-helper",
-    "author": "axelmichel",
-    "license": "MIT",
-    "keywords": [
-      "google fonts",
-      "web fonts",
-      "download",
-      "woff",
-      "svg",
-      "ttf",
-      "woff2",
-      "eot",
-      "css"
-    ],
-    "repository": {
-      "type": "git",
-      "url": "https://github.com/axelmichel/font-helper.git"
+  "name": "fonts-helper",
+  "version": "0.2.0",
+  "private": true,
+  "homepage": "https://github.com/axelmichel/font-helper",
+  "author": "axelmichel",
+  "license": "MIT",
+  "keywords": [
+    "google fonts",
+    "web fonts",
+    "download",
+    "woff",
+    "woff2",
+    "ttf",
+    "css"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axelmichel/font-helper.git"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "start:server": "npm run start -w server",
+    "dev:server": "npm run dev -w server",
+    "start:client": "npm run start -w client",
+    "build": "npm run build -w client",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces"
+  },
+  "overrides": {
+    "ttf2woff2": {
+      "node-gyp": "^13.2.0"
     }
+  }
 }

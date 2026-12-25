@@ -1,67 +1,91 @@
 
     <section class="toolbar">
-        <div><input type="text" #filterField /></div>
-        <div><p><span class="label">Font Families:</span> {{ fontList.length }} </p></div>
+        <div><input type="search" aria-label="Filter font families" placeholder="Filter" [value]="filterText()" (input)="onFilter($any($event.target).value)" /></div>
+        <div><p><span class="label">Font Families:</span> {{ filteredFonts().length }} </p></div>
     </section>
     <section class="workarea">
         <aside class="navigation">
-            <div #listContainer class="list" (window:resize)="onResize($event)" (scroll)="handleFontList()">
-                <ul class="list-view available-fonts" [style.top]="(startIndex * rowHeight) + 'px'">
-                    <li *ngFor="let font of fontsInView" [class.selected]="selectedFont && font.id == selectedFont.id">
-                        <button (click)="loadFont(font)" class="navigate"><span>{{ font.family }}</span><i>{{ font.variants.length }} styles</i></button>
-                    </li>
+            <div #listContainer class="list" (scroll)="onScroll()" (keydown)="onListKeydown($event)">
+                @if (loadError(); as error) {
+                    <p class="list-error" role="alert">{{ error }}</p>
+                }
+                <ul class="list-view available-fonts" [style.top.px]="startIndex() * rowHeight">
+                    @for (font of fontsInView(); track font.id) {
+                        <li [class.selected]="font.id === selectedFont()?.id">
+                            <button (click)="selectFont(font)" class="navigate" [attr.data-index]="startIndex() + $index"><span>{{ font.family }}</span><i>{{ font.variants.length }} styles</i></button>
+                        </li>
+                    }
                 </ul>
-                <div class="list-filler" [style.height]="(fontList.length * rowHeight) + 'px'"></div>
+                <div class="list-filler" [style.height.px]="filteredFonts().length * rowHeight"></div>
             </div>
         </aside>
         <main>
-            <section *ngIf="selectedFont" class="font-details">
-                <header>
+            @if (selectedFont(); as font) {
+                <section class="font-details">
+                    <header>
+                        <div class="content">
+                            <h1>Font Family: {{ font.family }}</h1>
+                            <p><span i18n="font family category|Category">Category</span>: {{ font.category }}</p>
+                        </div>
+                    </header>
                     <div class="content">
-                        <h1>Font Family: {{ selectedFont.family }}</h1>
-                        <p><span i18n="font family category|Category">Category</span>: {{ selectedFont.category }}</p>
+                        <h2 i18n="style selection header|Styles">Styles</h2>
+                        <ul class="font-variants">
+                            @for (variant of font.variants; track variant) {
+                                <li>
+                                    <div class="font-variant">{{ font.family }} {{ variant }}</div>
+                                    <div contentEditable="true" spellcheck="false" class="preview" [style.font-family]="'&quot;' + previewFamily(font) + '&quot;, sans-serif'" [style]="variantStyles(variant)" [class.selected]="selectedVariants().has(variant)" i18n="font example text|The quick brown fox jumps over the lazy dog">The quick brown fox jumps over the lazy dog</div>
+                                    <button (click)="toggleVariant(variant)" [class.selected]="selectedVariants().has(variant)">
+                                        @if (selectedVariants().has(variant)) {
+                                            <span i18n="deselect font style|Remove this style">Remove this style</span>
+                                        } @else {
+                                            <span i18n="select font style|Select this style">Select this style</span>
+                                        }
+                                    </button>
+                                </li>
+                            }
+                        </ul>
                     </div>
-                </header>
-                <div class="content">
-                    <h2 i18n="style selection header|Styles">Styles</h2>
-                    <ul class="font-variants">
-                        <li *ngFor="let variant of selectedFont.variants">
-                            <div class="font-variant">{{ selectedFont.family }} {{ variant }}</div>
-                            <div contentEditable="true" spellcheck="false" class="preview" [ngStyle]="setStyles(variant)" [ngClass]="selectedFont.id" [class.selected]="selectedStyles[variant]" i18n="font example text|The quick brown fox jumps over the lazy dog">The quick brown fox jumps over the lazy dog</div>
-                            <button (click)="selectStyle(variant)" [class.selected]="selectedStyles[variant]">
-                                <span *ngIf="!selectedStyles[variant]" i18n="select font style|Select this style">Select this style</span>
-                                <span *ngIf="selectedStyles[variant]" i18n="deselect font style|Select this style">Remove this style</span>
-                            </button>
-                        </li>                
-                    </ul>               
-                </div>
-            </section>
+                </section>
+            }
         </main>
         <aside class="additional">
-            <div class="content" *ngIf="selectedFont && hasSelected()">
-                <h2 i18n="css download header|Download">Store file</h2>
-                <div>
-                    <p>Click here to store the selected styles of the font family <b>{{ selectedFont.family }}</b> locally.<br>Be aware that each style has an impact on the loading time.</p>
-                    <button class="download" (click)="downloadSelected()"><span>Download selection ({{ getSelectedLength() }})</span></button>
-                </div>
-                
-                <h2 i18n="css preview header|CSS Preview">CSS Preview</h2>
-                <div class="code-preview">
-                    <code *ngFor="let variant of selectedFont.variants | filterBySelectedKey:selectedStyles">
-                        <span class="token atrule"><span class="token rule">@font-face</span></span> <span class="token punctuation nl" ng-non-bindable>&#123;</span><br>
-                        <span class="token property indent">font-family</span><span class="token punctuation">:</span> <span class="token string">"{{ selectedFont.family }}"</span><span class="token punctuation">;</span><br>
-                        <span class="token property indent">src</span><span class="token punctuation">:</span> <span class="token url">&nbsp;<span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ selectedFont.id }}_{{ variant }}.ttf"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"ttf"</span><span class="token punctuation">)</span><span class="token punctuation">,</span><br>
-                        <span class="token property indent">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="token url"><span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ selectedFont.id }}_{{ variant }}.woff"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"woff"</span><span class="token punctuation">)</span><span class="token punctuation">,</span><br>
-                        <span class="token property indent">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="token url"><span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ selectedFont.id }}_{{ variant }}.woff2"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"woff2"</span><span class="token punctuation">)</span><span class="token punctuation">,</span><br>
-                        <span class="token property indent">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="token url"><span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ selectedFont.id }}_{{ variant }}.eot"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"embedded-opentype"</span><span class="token punctuation">)</span><span class="token punctuation">,</span><br>
-                        <span class="token property indent">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="token url"><span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ selectedFont.id }}_{{ variant }}.svg#{{ selectedFont.id }}_{{ variant }}"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"svg"</span><span class="token punctuation">)</span><span class="token punctuation">;</span><br>
-                        <span *ngFor="let item of setStyles(variant) | keyvalue">
-                            <span class="token property indent">{{item.key}}</span><span class="token punctuation">:</span> <span class="token string">{{item.value}}</span><span class="token punctuation">;</span><br>
-                        </span>
-                        <span class="token punctuation"  ng-non-bindable>&#125;</span><br>
-                    </code>
-                </div>
-            </div>
+            @if (selectedFont(); as font) {
+                @if (selectedList().length) {
+                    <div class="content">
+                        <h2 i18n="css download header|Download">Store file</h2>
+                        <div>
+                            <p>Click here to store the selected styles of the font family <b>{{ font.family }}</b> locally.<br>Be aware that each style has an impact on the loading time.</p>
+                            <button class="download" (click)="downloadSelected()" [disabled]="downloadState().status === 'pending'"><span>Download selection ({{ selectedList().length }})</span></button>
+                            @let state = downloadState();
+                            @if (state.status === 'pending') {
+                                <p class="download-status" role="status">Downloading…</p>
+                            } @else if (state.status === 'done') {
+                                <p class="download-status" role="status">Stored {{ state.files.length }} files in the font store.</p>
+                            } @else if (state.status === 'error') {
+                                <p class="download-status error" role="alert">{{ state.message }}</p>
+                            }
+                        </div>
+
+                        <h2 i18n="css preview header|CSS Preview">CSS Preview</h2>
+                        <div class="code-preview">
+                            @for (variant of selectedList(); track variant) {
+                                <code>
+                                    <span class="token atrule"><span class="token rule">&#64;font-face</span></span> <span class="token punctuation nl">&#123;</span><br>
+                                    <span class="token property indent">font-family</span><span class="token punctuation">:</span> <span class="token string">"{{ font.family }}"</span><span class="token punctuation">;</span><br>
+                                    @for (format of formats; track format.extension; let first = $first, last = $last) {
+                                        <span class="token property indent">@if (first) {src} @else {&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span>@if (first) {<span class="token punctuation">:</span>} <span class="token url"><span class="token function">url</span><span class="token punctuation ns">(</span><span class="token string url">"./assets/fonts/{{ fileBaseName(font, variant) }}.{{ format.extension }}"</span><span class="token punctuation">)</span></span><span class="token spacer"></span><span class="token function">format</span><span class="token punctuation">(</span><span class="token string">"{{ format.format }}"</span><span class="token punctuation">)</span><span class="token punctuation">{{ last ? ';' : ',' }}</span><br>
+                                    }
+                                    @for (item of variantStyles(variant) | keyvalue; track item.key) {
+                                        <span class="token property indent">{{ item.key }}</span><span class="token punctuation">:</span> <span class="token string">{{ item.value }}</span><span class="token punctuation">;</span><br>
+                                    }
+                                    <span class="token property indent">font-display</span><span class="token punctuation">:</span> <span class="token string">swap</span><span class="token punctuation">;</span><br>
+                                    <span class="token punctuation">&#125;</span><br>
+                                </code>
+                            }
+                        </div>
+                    </div>
+                }
+            }
         </aside>
     </section>
-<div class="style-container" #styleContainer></div>

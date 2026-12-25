@@ -333,3 +333,16 @@ code {
         padding-left: 20px;
     }
 }
+.list-error {
+    margin: 1rem;
+    color: #f4b4b4;
+}
+
+.download-status {
+    font-size: 14px;
+    color: #444;
+
+    &.error {
+        color: #b00020;
+    }
+}
